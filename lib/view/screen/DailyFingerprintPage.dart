@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:human_resources/controller/fingerprint_controller.dart';
 import 'package:human_resources/core/classes/staterequest.dart';
+import 'package:human_resources/core/services/user_session.dart';
 
 class DailyFingerprintPage extends StatefulWidget {
   const DailyFingerprintPage({super.key});
@@ -12,11 +13,24 @@ class DailyFingerprintPage extends StatefulWidget {
 
 class _DailyFingerprintPageState extends State<DailyFingerprintPage> {
   final FingerprintController controller = Get.put(FingerprintController());
+  bool _allowed = false;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _bootstrap();
+  }
+
+  Future<void> _bootstrap() async {
+    final session = await UserSession.load();
+    if (!session.allowManualAttendance) {
+      Get.snackbar('تنبيه', 'هذه الميزة غير مفعّلة لحسابك');
+      Get.back();
+      return;
+    }
+    setState(() => _allowed = true);
+    await controller.loadEmployeeId();
+    await controller.fetchTodayAttendance();
   }
 
   Future<void> _loadData() async {
@@ -91,7 +105,14 @@ class _DailyFingerprintPageState extends State<DailyFingerprintPage> {
           ),
         ),
       ),
-      body: GetBuilder<FingerprintController>(
+      body: !_allowed
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: Color(0xFFE85D4A),
+                strokeWidth: 3,
+              ),
+            )
+          : GetBuilder<FingerprintController>(
         builder: (ctrl) {
           if (ctrl.staterequest == Staterequest.loading) {
             return const Center(
@@ -115,6 +136,25 @@ class _DailyFingerprintPageState extends State<DailyFingerprintPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF7ED),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFDBA74)),
+                    ),
+                    child: const Text(
+                      'البصمة اليدوية تبقى بانتظار موافقة المدير قبل اعتمادها في التقارير.',
+                      style: TextStyle(
+                        color: Color(0xFF9A3412),
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                   // التاريخ والوقت
                   Container(
                     width: double.infinity,

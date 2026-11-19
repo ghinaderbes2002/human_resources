@@ -4,6 +4,27 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+class ManagedScope {
+  final int id;
+  final String name;
+  final String roleType;
+  final bool isPrimary;
+
+  const ManagedScope({
+    required this.id,
+    required this.name,
+    this.roleType = 'head',
+    this.isPrimary = false,
+  });
+
+  factory ManagedScope.fromJson(Map<String, dynamic> j) => ManagedScope(
+        id: (j['id'] is int) ? j['id'] as int : int.tryParse('${j['id']}') ?? 0,
+        name: (j['name'] ?? '').toString(),
+        roleType: (j['role_type'] ?? 'head').toString(),
+        isPrimary: j['is_primary'] == true,
+      );
+}
+
 class UserSession {
   final int? userId;
   final String username;
@@ -11,6 +32,10 @@ class UserSession {
   final int? employeeId;
   final String? branchName;
   final String? departmentName;
+  final List<ManagedScope> managedDepartments;
+  final List<ManagedScope> managedBranches;
+  /// صلاحية تسجيل بصمة يدوية من التطبيق (تحتاج موافقة المدير)
+  final bool allowManualAttendance;
 
   UserSession({
     this.userId,
@@ -19,6 +44,9 @@ class UserSession {
     this.employeeId,
     this.branchName,
     this.departmentName,
+    this.managedDepartments = const [],
+    this.managedBranches = const [],
+    this.allowManualAttendance = false,
   });
 
   static const managerTypes = [
@@ -37,16 +65,21 @@ class UserSession {
   bool get isBranchRole =>
       userType == 'branch_head' || userType == 'branch_deputy';
 
+  bool get isDepartmentRole =>
+      userType == 'department_head' || userType == 'department_deputy';
+
   String get roleLabel {
     switch (userType) {
       case 'branch_head':
-        return 'رئيس فرع';
+        return managedBranches.length > 1 ? 'رئيس فروع' : 'رئيس فرع';
       case 'branch_deputy':
-        return 'نائب رئيس فرع';
+        return managedBranches.length > 1 ? 'نائب رئيس فروع' : 'نائب رئيس فرع';
       case 'department_head':
-        return 'رئيس قسم';
+        return managedDepartments.length > 1 ? 'رئيس أقسام' : 'رئيس قسم';
       case 'department_deputy':
-        return 'نائب رئيس قسم';
+        return managedDepartments.length > 1
+            ? 'نائب رئيس أقسام'
+            : 'نائب رئيس قسم';
       case 'super_admin':
       case 'dev':
         return 'مدير النظام';
@@ -55,8 +88,31 @@ class UserSession {
     }
   }
 
-  /// اسم الفرع/القسم الذي يديره
-  String? get scopeName => isBranchRole ? branchName : departmentName;
+  /// اسم الفرع/القسم الذي يديره (يدعم أكثر من واحد)
+  String? get scopeName {
+    if (isBranchRole) {
+      if (managedBranches.isNotEmpty) {
+        return managedBranches.map((e) => e.name).join('، ');
+      }
+      return branchName;
+    }
+    if (isDepartmentRole) {
+      if (managedDepartments.isNotEmpty) {
+        return managedDepartments.map((e) => e.name).join('، ');
+      }
+      return departmentName;
+    }
+    return departmentName ?? branchName;
+  }
+
+  static List<ManagedScope> _parseScopes(dynamic raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => ManagedScope.fromJson(Map<String, dynamic>.from(e)))
+        .where((e) => e.id > 0 && e.name.isNotEmpty)
+        .toList();
+  }
 
   static Future<UserSession> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -65,6 +121,9 @@ class UserSession {
       final raw = prefs.getString('user');
       if (raw != null) user = jsonDecode(raw) as Map<String, dynamic>;
     } catch (_) {}
+    final allowManual = user['allow_manual_attendance'] == true ||
+        user['allow_manual_attendance'] == 1 ||
+        user['allow_manual_attendance']?.toString().toLowerCase() == 'true';
     return UserSession(
       userId: user['id'],
       username: user['username'] ?? '',
@@ -72,6 +131,9 @@ class UserSession {
       employeeId: user['employee']?['id'] ?? prefs.getInt('employee_id'),
       branchName: user['branch']?['name'],
       departmentName: user['department']?['name'],
+      managedDepartments: _parseScopes(user['managed_departments']),
+      managedBranches: _parseScopes(user['managed_branches']),
+      allowManualAttendance: allowManual,
     );
   }
 }

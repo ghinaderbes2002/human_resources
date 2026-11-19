@@ -48,7 +48,13 @@ class FingerprintController extends GetxController {
       isCheckedIn = true;
       await fetchTodayAttendance(); // تحديث حالة اليوم بعد تسجيل الدخول
       staterequest = Staterequest.success;
-      Get.snackbar("نجاح", "تم تسجيل الدخول بنجاح");
+      final pending = (result.status ?? '').toLowerCase() == 'pending';
+      Get.snackbar(
+        "نجاح",
+        pending
+            ? "تم تسجيل الحضور يدوياً وبانتظار موافقة المدير"
+            : "تم تسجيل الدخول بنجاح",
+      );
     } else {
       staterequest = Staterequest.failure;
     }
@@ -75,7 +81,13 @@ class FingerprintController extends GetxController {
       isCheckedIn = false;
       await fetchTodayAttendance(); // تحديث حالة اليوم بعد تسجيل الخروج
       staterequest = Staterequest.success;
-      Get.snackbar("نجاح", "تم تسجيل الخروج بنجاح");
+      final pending = (result.status ?? '').toLowerCase() == 'pending';
+      Get.snackbar(
+        "نجاح",
+        pending
+            ? "تم تسجيل الانصراف يدوياً وبانتظار موافقة المدير"
+            : "تم تسجيل الخروج بنجاح",
+      );
     } else {
       staterequest = Staterequest.failure;
     }

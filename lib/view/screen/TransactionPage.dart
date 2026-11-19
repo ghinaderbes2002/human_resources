@@ -26,6 +26,7 @@ class _TransactionScreenState extends State<TransactionScreen>
 
   final TextEditingController amountController = TextEditingController();
   final TransactionController controller = Get.put(TransactionController());
+  bool _submittingAdvance = false;
 
   @override
   void initState() {
@@ -42,6 +43,22 @@ class _TransactionScreenState extends State<TransactionScreen>
       hoursControllers[i] = TextEditingController();
       advanceDates[i] = null;
     }
+
+    _loadAdvanceLimit();
+  }
+
+  Future<void> _loadAdvanceLimit({DateTime? date}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final employeeId = prefs.getInt('employee_id') ?? 0;
+    String? dateStr;
+    if (date != null) {
+      dateStr =
+          "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
+    }
+    await controller.loadAdvanceLimitStatus(
+      employeeId: employeeId,
+      date: dateStr,
+    );
   }
 
   @override
@@ -556,6 +573,47 @@ class _TransactionScreenState extends State<TransactionScreen>
                   ),
                   const SizedBox(height: 28),
 
+                  GetBuilder<TransactionController>(
+                    builder: (c) {
+                      final status = c.advanceLimitStatus;
+                      final remaining = status?.remaining ?? 0;
+                      final periodLabel = status?.periodLabel.isNotEmpty == true
+                          ? status!.periodLabel
+                          : 'الفترة';
+                      final locked = status != null && !status.allowed;
+                      return Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 20),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: locked
+                              ? const Color(0xFFFEF2F2)
+                              : const Color(0xFFF0FDF4),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: locked
+                                ? const Color(0xFFFECACA)
+                                : const Color(0xFFBBF7D0),
+                          ),
+                        ),
+                        child: Text(
+                          status == null
+                              ? 'جاري تحميل الرصيد المتبقي من السلف...'
+                              : locked
+                                  ? 'طلب السلفة مقفول — الرصيد المتبقي لـ$periodLabel: 0'
+                                  : 'الرصيد المتبقي من السلف لـ$periodLabel: ${remaining.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: locked
+                                ? const Color(0xFFB91C1C)
+                                : const Color(0xFF166534),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+
                   _buildLabel("تاريخ السلفة"),
                   const SizedBox(height: 10),
                   _buildModernDateSelector(
@@ -567,6 +625,7 @@ class _TransactionScreenState extends State<TransactionScreen>
                       final picked = await _showStyledDatePicker(context);
                       if (picked != null) {
                         setState(() => advanceDates[tabIndex] = picked);
+                        await _loadAdvanceLimit(date: picked);
                       }
                     },
                   ),
@@ -592,28 +651,39 @@ class _TransactionScreenState extends State<TransactionScreen>
                   ),
                   const SizedBox(height: 28),
 
-                  SizedBox(
+                  GetBuilder<TransactionController>(
+                    builder: (c) {
+                      final locked =
+                          c.advanceLimitStatus != null &&
+                          !c.advanceLimitStatus!.allowed;
+                      return SizedBox(
                     width: double.infinity,
                     height: 54,
                     child: ElevatedButton(
-                      onPressed: () => _submitAdvance(tabIndex),
+                      onPressed: (locked || _submittingAdvance)
+                          ? null
+                          : () => _submitAdvance(tabIndex),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFE85D4A),
                         foregroundColor: Colors.white,
+                        disabledBackgroundColor: const Color(0xFFD1D5DB),
                         elevation: 0,
                         shadowColor: const Color(0xFFE85D4A).withOpacity(0.3),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.send_rounded, size: 20),
-                          SizedBox(width: 10),
+                          Icon(
+                            locked ? Icons.lock_rounded : Icons.send_rounded,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
                           Text(
-                            "إرسال الطلب",
-                            style: TextStyle(
+                            locked ? "طلب السلفة مقفول" : "إرسال الطلب",
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.3,
@@ -622,6 +692,8 @@ class _TransactionScreenState extends State<TransactionScreen>
                         ],
                       ),
                     ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -1127,28 +1199,44 @@ class _TransactionScreenState extends State<TransactionScreen>
       return;
     }
 
+    if (controller.advanceLimitStatus != null &&
+        !controller.advanceLimitStatus!.allowed) {
+      _showErrorSnackBar(
+        "طلب السلفة مقفول — الرصيد المتبقي: 0",
+      );
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final employeeId = prefs.getInt('employee_id') ?? 0;
+    final dateStr =
+        "${advanceDates[tabIndex]!.year}-${advanceDates[tabIndex]!.month.toString().padLeft(2, '0')}-${advanceDates[tabIndex]!.day.toString().padLeft(2, '0')}";
 
-    await controller.createTransaction(
+    setState(() => _submittingAdvance = true);
+    final ok = await controller.createTransaction(
       transactionType: "advance",
       employeeId: employeeId,
       amount: double.tryParse(amountController.text) ?? 0,
       documentNumber: "ADV",
-      date:
-          "${advanceDates[tabIndex]!.year}-${advanceDates[tabIndex]!.month.toString().padLeft(2, '0')}-${advanceDates[tabIndex]!.day.toString().padLeft(2, '0')}",
+      date: dateStr,
       notes: reasonControllers[tabIndex]!.text.trim(),
     );
+    setState(() => _submittingAdvance = false);
+
+    if (!ok) {
+      // رسالة الرفض تظهر من المتحكم (حد السلفة أو غيره)
+      await _loadAdvanceLimit(date: advanceDates[tabIndex]);
+      return;
+    }
 
     await controller.fetchTransactions();
+    await _loadAdvanceLimit(date: advanceDates[tabIndex]);
 
     setState(() {
       amountController.clear();
       reasonControllers[tabIndex]!.clear();
       advanceDates[tabIndex] = null;
     });
-
-    // _showSuccessSnackBar("تم إرسال الطلب بنجاح");
   }
 
   void _showErrorSnackBar(String message) {

@@ -31,7 +31,10 @@ class EmployeeFormController extends GetxController {
   final salary = TextEditingController();
   final allowances = TextEditingController();
   final advance = TextEditingController();
+  final advanceFixed = TextEditingController();
   final insurance = TextEditingController();
+  String advanceLimitMode = 'percentage';
+  String advanceLimitPeriod = 'monthly';
   final overtime = TextEditingController(text: '1.5');
   final daily = TextEditingController();
   final hourly = TextEditingController();
@@ -41,7 +44,7 @@ class EmployeeFormController extends GetxController {
 
   List<TextEditingController> get _allTextControllers => [
         fullName, fingerprint, nationalId, idNumber, phone1, phone2, phone3,
-        residence, salary, allowances, advance, insurance, overtime, daily,
+        residence, salary, allowances, advance, advanceFixed, insurance, overtime, daily,
         hourly, birthPlace, agreement, notes,
       ];
 
@@ -112,6 +115,9 @@ class EmployeeFormController extends GetxController {
     allowances.text = _fmt(e.allowances);
     // الخادم يُرجع 0 عند عدم التحديد، والتحقق يتطلب 1-100 عند الإدخال
     advance.text = (e.advancePercentage ?? 0) > 0 ? _fmt(e.advancePercentage) : '';
+    advanceFixed.text = (e.advanceFixedLimit ?? 0) > 0 ? _fmt(e.advanceFixedLimit) : '';
+    advanceLimitMode = e.advanceLimitMode ?? 'percentage';
+    advanceLimitPeriod = e.advanceLimitPeriod ?? 'monthly';
     overtime.text = _fmt(e.overtimeMultiplier ?? 1.5);
     daily.text = _fmt(e.dailyRate);
     hourly.text = _fmt(e.hourlyRate);
@@ -469,12 +475,18 @@ class EmployeeFormController extends GetxController {
       'phone3': _text(phone3),
       'residence': _text(residence),
     };
+    fields.addAll({
+      'advance_limit_mode': advanceLimitMode,
+      'advance_limit_period': advanceLimitPeriod,
+      'advancePercentage': _num(advance),
+      'advance_fixed_limit':
+          advanceLimitMode == 'fixed' ? (_num(advanceFixed) ?? 0) : null,
+    });
     if (isPermanent) {
       final ins = _num(insurance) ?? 0;
       fields.addAll({
         'salary': _num(salary) ?? 0,
         'allowances': _num(allowances) ?? 0,
-        'advancePercentage': _num(advance),
         'insurance_deduction': ins,
         if (ins > 0) 'insurance_start_date': insuranceStart,
         if (ins > 0) 'insurance_end_date': insuranceEnd,
@@ -533,11 +545,17 @@ class EmployeeFormController extends GetxController {
       if (isPermanent && positionId != null) 'position': positionId,
       if (workSystem == 'shift') 'shift': shiftId,
     };
+    body.addAll({
+      'advance_limit_mode': advanceLimitMode,
+      'advance_limit_period': advanceLimitPeriod,
+      'advancePercentage': _num(advance) ?? 0,
+      'advance_fixed_limit':
+          advanceLimitMode == 'fixed' ? (_num(advanceFixed) ?? 0) : null,
+    });
     if (isPermanent) {
       body.addAll({
         'salary': _num(salary) ?? 0,
         'allowances': _num(allowances) ?? 0,
-        'advancePercentage': _num(advance) ?? 0,
         'overtime_multiplier': _num(overtime) ?? 1.5,
         'daily_rate': _num(daily),
         'hourly_rate': _num(hourly),

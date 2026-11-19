@@ -3,12 +3,23 @@ import 'package:human_resources/core/classes/api_client.dart';
 import 'package:human_resources/core/classes/staterequest.dart';
 import 'package:human_resources/core/constant/App_link.dart';
 import 'package:human_resources/model/TransactionModel.dart';
+import 'package:human_resources/model/advance_limit_status.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class TransactionService {
   final ApiClient apiClient = ApiClient();
-List<TransactionModel> transactions = [];
+  List<TransactionModel> transactions = [];
+  String? lastErrorMessage;
 
+  String _extractMessage(dynamic data, {String fallback = 'فشل إرسال الطلب'}) {
+    if (data is Map) {
+      final msg = data['message'];
+      if (msg != null && msg.toString().trim().isNotEmpty) {
+        return msg.toString();
+      }
+    }
+    return fallback;
+  }
 
   Future<Staterequest> addTransaction({
     required String transactionType,
@@ -18,6 +29,7 @@ List<TransactionModel> transactions = [];
     required String date,
     String? notes,
   }) async {
+    lastErrorMessage = null;
     try {
       final url = '${ServerConfig().serverLink}/transactions';
       print("Transaction URL: $url");
@@ -46,11 +58,41 @@ List<TransactionModel> transactions = [];
         return Staterequest.success;
       }
 
+      lastErrorMessage = _extractMessage(response.data);
       return Staterequest.failure;
     } catch (error) {
       print("Transaction error: $error");
-      Get.snackbar("خطأ", "حدث خطأ غير متوقع، تأكد من الاتصال بالإنترنت.");
+      lastErrorMessage = "حدث خطأ غير متوقع، تأكد من الاتصال بالإنترنت.";
+      Get.snackbar("خطأ", lastErrorMessage!);
       return Staterequest.failure;
+    }
+  }
+
+  Future<AdvanceLimitStatus?> getAdvanceLimitStatus({
+    required int employeeId,
+    String? date,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString('token') ?? '';
+      final query = date != null ? '?date=${Uri.encodeComponent(date)}' : '';
+      final url =
+          '${ServerConfig().serverLink}/advances/employee/$employeeId/limit-status$query';
+
+      final response = await apiClient.getData(
+        url: url,
+        headers: {"Authorization": "Bearer $token"},
+      );
+
+      if (response.statusCode == 200 && response.data is Map) {
+        return AdvanceLimitStatus.fromJson(
+          Map<String, dynamic>.from(response.data as Map),
+        );
+      }
+      return null;
+    } catch (e) {
+      print("getAdvanceLimitStatus error: $e");
+      return null;
     }
   }
 

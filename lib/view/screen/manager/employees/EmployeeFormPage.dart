@@ -415,12 +415,48 @@ class _EmployeeFormPageState extends State<EmployeeFormPage> {
             suffix: 'ج.م',
             validator: (v) => c.validateNumber(v, min: 0)),
         _gap,
-        _text(c.advance, 'نسبة السلفة من الراتب المستحق',
-            icon: Icons.percent_rounded,
-            numeric: true,
-            suffix: '%',
-            hint: 'من 1 إلى 100',
-            validator: (v) => c.validateNumber(v, min: 1, max: 100)),
+        MDropdownFormField<String>(
+          label: 'نوع حد السلفة',
+          value: c.advanceLimitMode,
+          items: const [
+            MDropdownItem('percentage', 'نسبة مئوية'),
+            MDropdownItem('fixed', 'قيمة ثابتة'),
+          ],
+          onChanged: (v) {
+            if (v == null) return;
+            c.advanceLimitMode = v;
+            c.update();
+          },
+        ),
+        _gap,
+        MDropdownFormField<String>(
+          label: 'فترة حد السلفة',
+          value: c.advanceLimitPeriod,
+          items: const [
+            MDropdownItem('daily', 'يومي'),
+            MDropdownItem('weekly', 'أسبوعي'),
+            MDropdownItem('monthly', 'شهري'),
+          ],
+          onChanged: (v) {
+            if (v == null) return;
+            c.advanceLimitPeriod = v;
+            c.update();
+          },
+        ),
+        _gap,
+        if (c.advanceLimitMode != 'fixed')
+          _text(c.advance, 'نسبة السلفة من الراتب + البدلات',
+              icon: Icons.percent_rounded,
+              numeric: true,
+              suffix: '%',
+              hint: 'من 1 إلى 100',
+              validator: (v) => c.validateNumber(v, min: 1, max: 100))
+        else
+          _text(c.advanceFixed, 'القيمة الثابتة لحد السلفة',
+              icon: Icons.payments_rounded,
+              numeric: true,
+              suffix: 'ج.م',
+              validator: (v) => c.validateNumber(v, min: 0)),
         if (!c.isEdit) ...[
           _gap,
           _text(c.insurance, 'قيمة التأمينات',

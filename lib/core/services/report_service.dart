@@ -28,17 +28,21 @@ class AttendanceService {
         },
       );
 
-      if (response.statusCode == 200) {
-        final data = response.data;
-        if (data is Map<String, dynamic> && data['data'] != null) {
-          final report = EmployeeMonthlyReportModel.fromJson(data['data']);
-          return StaterequestResult(isSuccess: true, data: report);
-        }
+      final data = response.data;
+      if (response.statusCode == 200 &&
+          data is Map<String, dynamic> &&
+          data['data'] is Map<String, dynamic> &&
+          data['data']['daily_records'] is List) {
+        final report = EmployeeMonthlyReportModel.fromJson(data['data']);
+        return StaterequestResult(isSuccess: true, data: report);
       }
 
+      // رد بدون سجلات يومية (status = warning/error): اعرض رسالة الباك بدل خطأ التحويل
       return StaterequestResult(
         isSuccess: false,
-        message: "فشل جلب تقرير الحضور",
+        message: (data is Map && data['message'] is String)
+            ? data['message']
+            : "فشل جلب تقرير الحضور",
       );
     } catch (error) {
       return StaterequestResult(isSuccess: false, message: error.toString());

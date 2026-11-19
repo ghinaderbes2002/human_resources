@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:human_resources/core/constant/App_routes.dart';
 import 'package:human_resources/core/services/user_session.dart';
 import 'package:human_resources/core/services/push_notification_service.dart';
+import 'package:human_resources/core/services/shift_access_service.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -23,6 +24,10 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     _loadEmployeeData();
+    ShiftAccessService.instance.start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ShiftAccessService.instance.enforce(silent: true);
+    });
     PushNotificationService.instance.refreshUnreadCount();
     if (!_initialMessageHandled) {
       _initialMessageHandled = true;
@@ -227,17 +232,18 @@ class _DashboardPageState extends State<DashboardPage> {
                           Get.toNamed(AppRoute.monthlyReport);
                         },
                       ),
-                      // _buildModernServiceCard(
-                      //   title: "البصمة اليومية",
-                      //   icon: Icons.fingerprint_rounded,
-                      //   gradientColors: const [
-                      //     Color(0xFFF59E0B),
-                      //     Color(0xFFFBBF24),
-                      //   ],
-                      //   onTap: () {
-                      //     Get.toNamed(AppRoute.dailyFingerprint);
-                      //   },
-                      // ),
+                      if (session?.allowManualAttendance == true)
+                        _buildModernServiceCard(
+                          title: "البصمة اليومية",
+                          icon: Icons.fingerprint_rounded,
+                          gradientColors: const [
+                            Color(0xFFF59E0B),
+                            Color(0xFFFBBF24),
+                          ],
+                          onTap: () {
+                            Get.toNamed(AppRoute.dailyFingerprint);
+                          },
+                        ),
                       _buildModernServiceCard(
                         title: "طلباتي",
                         icon: Icons.assignment_rounded,

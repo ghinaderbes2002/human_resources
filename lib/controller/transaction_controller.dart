@@ -2,14 +2,32 @@ import 'package:get/get.dart';
 import 'package:human_resources/core/classes/staterequest.dart';
 import 'package:human_resources/core/services/transaction_service.dart';
 import 'package:human_resources/model/TransactionModel.dart';
+import 'package:human_resources/model/advance_limit_status.dart';
 
 class TransactionController extends GetxController {
   final TransactionService _service = TransactionService();
   List<TransactionModel> transactions = [];
+  AdvanceLimitStatus? advanceLimitStatus;
 
   Staterequest staterequest = Staterequest.none;
+
+  Future<void> loadAdvanceLimitStatus({int? employeeId, String? date}) async {
+    final prefsEmployeeId = employeeId;
+    if (prefsEmployeeId == null || prefsEmployeeId <= 0) {
+      advanceLimitStatus = null;
+      update();
+      return;
+    }
+    advanceLimitStatus = await _service.getAdvanceLimitStatus(
+      employeeId: prefsEmployeeId,
+      date: date,
+    );
+    update();
+  }
+
   // انشاء سلفة
-  Future<void> createTransaction({
+  /// يرجع true عند النجاح، false عند الفشل (مع رسالة من الـ API إن وُجدت).
+  Future<bool> createTransaction({
     required String transactionType,
     required int employeeId,
     required double amount,
@@ -33,10 +51,14 @@ class TransactionController extends GetxController {
 
     if (staterequest == Staterequest.success) {
       Get.snackbar("تم", "تمت إضافة العملية بنجاح");
-      Get.back();
-    } else {
-      Get.snackbar("فشل", "لم تتم إضافة العملية");
+      return true;
     }
+
+    Get.snackbar(
+      "فشل",
+      _service.lastErrorMessage ?? "لم تتم إضافة العملية",
+    );
+    return false;
   }
 
   // إنشاء إجازة (يومية أو ساعية)

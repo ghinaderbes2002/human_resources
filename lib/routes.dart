@@ -5,6 +5,7 @@ import 'package:human_resources/view/screen/DashboardPage.dart';
 import 'package:human_resources/view/screen/MonthlyReportPage.dart';
 import 'package:human_resources/view/screen/MyPerformancePage.dart';
 import 'package:human_resources/view/screen/NotificationsPage.dart';
+import 'package:human_resources/view/screen/OutsideShiftPage.dart';
 import 'package:human_resources/view/screen/TransactionPage.dart';
 import 'package:human_resources/view/screen/auth/login.dart';
 import 'package:human_resources/view/screen/manager/attendance/AttendanceManagementPage.dart';
@@ -14,6 +15,7 @@ import 'package:human_resources/view/screen/profilePage.dart';
 
 List<GetPage<dynamic>>? routes = [
   GetPage(name: AppRoute.login, page: () => const Login()),
+  GetPage(name: AppRoute.outsideShift, page: () => const OutsideShiftPage()),
   GetPage(name: AppRoute.dashboardPage, page: () => const DashboardPage()),
   GetPage(name: AppRoute.monthlyReport, page: () => const MonthlyReportPage()),
   GetPage(

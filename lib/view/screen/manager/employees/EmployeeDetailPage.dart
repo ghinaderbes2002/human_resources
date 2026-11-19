@@ -214,9 +214,29 @@ class _EmployeeDetailPageState extends State<EmployeeDetailPage> {
           EmployeeInfoRow(
               label: 'البدلات', value: MFormat.money(e.allowances), icon: Icons.add_card_rounded),
           EmployeeInfoRow(
-              label: 'نسبة السلفة',
-              value: e.advancePercentage == null ? null : '${_num(e.advancePercentage!)}%',
-              icon: Icons.percent_rounded),
+              label: 'نوع حد السلفة',
+              value: e.advanceLimitMode == 'fixed' ? 'قيمة ثابتة' : 'نسبة مئوية',
+              icon: Icons.tune_rounded),
+          EmployeeInfoRow(
+              label: 'فترة حد السلفة',
+              value: e.advanceLimitPeriod == 'daily'
+                  ? 'يومي'
+                  : e.advanceLimitPeriod == 'weekly'
+                      ? 'أسبوعي'
+                      : 'شهري',
+              icon: Icons.calendar_month_rounded),
+          if (e.advanceLimitMode == 'fixed')
+            EmployeeInfoRow(
+                label: 'القيمة الثابتة للسلفة',
+                value: MFormat.money(e.advanceFixedLimit),
+                icon: Icons.payments_rounded)
+          else
+            EmployeeInfoRow(
+                label: 'نسبة السلفة',
+                value: e.advancePercentage == null
+                    ? null
+                    : '${_num(e.advancePercentage!)}%',
+                icon: Icons.percent_rounded),
           EmployeeInfoRow(
               label: 'قيمة التأمينات',
               value: MFormat.money(e.insuranceDeduction),
@@ -752,9 +772,14 @@ class _Header extends StatelessWidget {
                         if (e.workSystem != null)
                           MChip(e.workSystemLabel,
                               color: MColors.primary, icon: Icons.schedule_rounded),
-                        if (e.isDepartmentHead)
-                          const MChip('رئيس قسم',
-                              color: MColors.success, icon: Icons.star_rounded),
+                        if (e.isDepartmentHead || e.isBranchHead)
+                          MChip(
+                            e.managementRoleLabel.isEmpty
+                                ? 'مدير'
+                                : e.managementRoleLabel,
+                            color: MColors.success,
+                            icon: Icons.star_rounded,
+                          ),
                         if (e.scopeLabel != '-')
                           MChip(e.scopeLabel,
                               color: MColors.textMuted, icon: Icons.apartment_rounded),

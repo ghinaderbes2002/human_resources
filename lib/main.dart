@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:human_resources/core/constant/App_routes.dart';
 import 'package:human_resources/core/services/SharedPreferences.dart';
 import 'package:human_resources/core/services/push_notification_service.dart';
+import 'package:human_resources/core/services/shift_access_service.dart';
 import 'package:human_resources/firebase_options.dart';
 import 'package:human_resources/routes.dart';
 
@@ -27,6 +28,11 @@ void main() async {
 
   if (isLoggedIn) {
     PushNotificationService.instance.registerDevice();
+    ShiftAccessService.instance.start();
+    // فحص الوردية بعد أول إطار (cold start)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ShiftAccessService.instance.enforce(silent: true);
+    });
   }
 }
 

@@ -321,9 +321,20 @@ class _EmployeeCard extends StatelessWidget {
                           if (e.fingerprintId != null)
                             MChip(e.fingerprintId!,
                                 color: MColors.textMuted, icon: Icons.fingerprint_rounded),
-                          if (e.isDepartmentHead)
-                            const MChip('رئيس قسم',
-                                color: MColors.success, icon: Icons.star_rounded),
+                          if (e.isDepartmentHead || e.isBranchHead)
+                            MChip(
+                              e.managementRoleLabel.isEmpty
+                                  ? 'مدير'
+                                  : e.managementRoleLabel,
+                              color: MColors.success,
+                              icon: Icons.star_rounded,
+                            ),
+                          if (e.managedDepartmentNames.isNotEmpty)
+                            MChip(
+                              e.managedDepartmentNames.join('، '),
+                              color: MColors.textMuted,
+                              icon: Icons.apartment_rounded,
+                            ),
                         ],
                       ),
                       if (e.mobile1 != null) ...[

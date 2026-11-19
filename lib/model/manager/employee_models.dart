@@ -23,6 +23,21 @@ bool _bool(dynamic v, {bool fallback = false}) {
 Map<String, dynamic> _map(dynamic v) =>
     v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
+List<String> _namesFromManaged(dynamic raw) {
+  if (raw is! List) return const [];
+  final names = <String>[];
+  for (final item in raw) {
+    if (item is Map) {
+      final name = _str(item['name']);
+      if (name != null) names.add(name);
+    } else {
+      final name = _str(item);
+      if (name != null) names.add(name);
+    }
+  }
+  return names;
+}
+
 /// تسميات ثابتة لأنظمة العمل وأنواع الموظفين
 class EmployeeLabels {
   static const String photoLabel = 'employee_photo';
@@ -94,6 +109,9 @@ class ManagedEmployee {
   final String? insuranceStartDate;
   final String? insuranceEndDate;
   final double? advancePercentage;
+  final String? advanceLimitMode;
+  final double? advanceFixedLimit;
+  final String? advanceLimitPeriod;
   final String? workSystem;
   final String? certificates;
   final String? dateOfBirth;
@@ -115,6 +133,9 @@ class ManagedEmployee {
   final int? departmentId;
   final String? departmentName;
   final bool isDepartmentHead;
+  final bool isBranchHead;
+  final List<String> managedDepartmentNames;
+  final List<String> managedBranchNames;
   final double? overtimeMultiplier;
   final double? dailyRate;
   final double? hourlyRate;
@@ -135,6 +156,9 @@ class ManagedEmployee {
     this.insuranceStartDate,
     this.insuranceEndDate,
     this.advancePercentage,
+    this.advanceLimitMode,
+    this.advanceFixedLimit,
+    this.advanceLimitPeriod,
     this.workSystem,
     this.certificates,
     this.dateOfBirth,
@@ -156,6 +180,9 @@ class ManagedEmployee {
     this.departmentId,
     this.departmentName,
     this.isDepartmentHead = false,
+    this.isBranchHead = false,
+    this.managedDepartmentNames = const [],
+    this.managedBranchNames = const [],
     this.overtimeMultiplier,
     this.dailyRate,
     this.hourlyRate,
@@ -177,6 +204,9 @@ class ManagedEmployee {
         insuranceStartDate: _str(j['insurance_start_date']),
         insuranceEndDate: _str(j['insurance_end_date']),
         advancePercentage: mToDouble(j['advancePercentage']),
+        advanceLimitMode: _str(j['advance_limit_mode']) ?? 'percentage',
+        advanceFixedLimit: mToDouble(j['advance_fixed_limit']),
+        advanceLimitPeriod: _str(j['advance_limit_period']) ?? 'monthly',
         workSystem: _str(j['work_system']),
         certificates: _str(j['certificates']),
         dateOfBirth: _str(j['date_of_birth']),
@@ -198,6 +228,9 @@ class ManagedEmployee {
         departmentId: mToInt(j['department_id']),
         departmentName: _str(j['department_name']),
         isDepartmentHead: _bool(j['is_department_head']),
+        isBranchHead: _bool(j['is_branch_head']),
+        managedDepartmentNames: _namesFromManaged(j['managed_departments']),
+        managedBranchNames: _namesFromManaged(j['managed_branches']),
         overtimeMultiplier: mToDouble(j['overtime_multiplier']),
         dailyRate: mToDouble(j['daily_rate']),
         hourlyRate: mToDouble(j['hourly_rate']),
@@ -217,8 +250,33 @@ class ManagedEmployee {
       (isPermanent ? position : profession) ?? position ?? profession ?? '-';
 
   String get scopeLabel {
+    final managed = managedDepartmentNames.isNotEmpty
+        ? managedDepartmentNames
+        : managedBranchNames;
+    if (managed.isNotEmpty) {
+      final primary = departmentName ?? branchName;
+      final parts = <String>[
+        if (branchName != null && managedDepartmentNames.isNotEmpty) branchName!,
+        ...managed,
+      ];
+      // إبراز الانتماء الأساسي إن وُجد ضمن القائمة
+      if (primary != null && !managed.contains(primary) && departmentName != null) {
+        parts.insert(parts.isEmpty ? 0 : 1, primary);
+      }
+      return parts.join(' / ');
+    }
     final parts = [branchName, departmentName].whereType<String>().toList();
     return parts.isEmpty ? '-' : parts.join(' / ');
+  }
+
+  String get managementRoleLabel {
+    if (isDepartmentHead) {
+      return managedDepartmentNames.length > 1 ? 'رئيس أقسام' : 'رئيس قسم';
+    }
+    if (isBranchHead) {
+      return managedBranchNames.length > 1 ? 'رئيس فروع' : 'رئيس فرع';
+    }
+    return '';
   }
 
   String get initials {

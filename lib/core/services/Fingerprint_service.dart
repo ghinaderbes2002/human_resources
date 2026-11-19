@@ -34,8 +34,12 @@ class FingerprintService {
       print("Check-In Data: ${response.data}");
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        return AttendanceModel.fromJson(response.data['attendance']);
+        final attendanceJson = _extractAttendance(response.data);
+        if (attendanceJson == null) return null;
+        return AttendanceModel.fromJson(attendanceJson);
       }
+      final msg = response.data is Map ? response.data['message'] : null;
+      Get.snackbar("تنبيه", msg?.toString() ?? "تعذر تسجيل الدخول بالبصمة");
       return null;
     } catch (e) {
       print("Error in checkIn: $e");
@@ -71,14 +75,33 @@ class FingerprintService {
       print("Check-Out Data: ${response.data}");
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        return AttendanceModel.fromJson(response.data['attendance']);
+        final attendanceJson = _extractAttendance(response.data);
+        if (attendanceJson == null) return null;
+        return AttendanceModel.fromJson(attendanceJson);
       }
+      final msg = response.data is Map ? response.data['message'] : null;
+      Get.snackbar("تنبيه", msg?.toString() ?? "تعذر تسجيل الخروج بالبصمة");
       return null;
     } catch (e) {
       print("Error in checkOut: $e");
       Get.snackbar("خطأ", "تعذر تسجيل الخروج بالبصمة");
       return null;
     }
+  }
+
+  /// يدعم شكل الاستجابة القديم (attendance) والجماعي (results[0].attendance)
+  Map<String, dynamic>? _extractAttendance(dynamic data) {
+    if (data is! Map) return null;
+    final root = data['attendance'];
+    if (root is Map) return Map<String, dynamic>.from(root);
+    final results = data['results'];
+    if (results is List && results.isNotEmpty) {
+      final first = results.first;
+      if (first is Map && first['attendance'] is Map) {
+        return Map<String, dynamic>.from(first['attendance'] as Map);
+      }
+    }
+    return null;
   }
 
 

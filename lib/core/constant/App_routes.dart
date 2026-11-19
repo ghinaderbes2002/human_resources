@@ -1,6 +1,7 @@
 class AppRoute {
   static const String login = "/Login";
   static const String dashboardPage = "/DashboardPage";
+  static const String outsideShift = "/OutsideShift";
   static const String monthlyReport = "/MonthlyReportPage";
   static const String transactionScreen = "/TransactionScreen";
   static const String dailyFingerprint = "/DailyFingerprintPage";

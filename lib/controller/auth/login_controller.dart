@@ -5,6 +5,8 @@ import 'package:human_resources/core/constant/App_routes.dart';
 import 'package:human_resources/core/services/SharedPreferences.dart';
 import 'package:human_resources/core/services/auth/auth_service.dart';
 import 'package:human_resources/core/services/push_notification_service.dart';
+import 'package:human_resources/core/services/shift_access_service.dart';
+import 'package:human_resources/core/services/user_session.dart';
 
 abstract class LoginController extends GetxController {
   login();
@@ -57,6 +59,17 @@ class LoginControllerImp extends LoginController {
       if (staterequest == Staterequest.success) {
         await myServices.sharedPref.setBool("isLoggedIn", true);
         PushNotificationService.instance.registerDevice();
+        ShiftAccessService.instance.start();
+
+        final session = await UserSession.load();
+        if (!session.isManager) {
+          final status = await ShiftAccessService.instance.fetchStatus(force: true);
+          if (!status.allowed) {
+            Get.offAllNamed(AppRoute.outsideShift);
+            return;
+          }
+        }
+
         Get.offAllNamed(
           AppRoute.dashboardPage,
         ); // يروح للداشبورد ويمنع الرجوع للـ Login
