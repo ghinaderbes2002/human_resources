@@ -249,6 +249,70 @@ class AttendancePunchEntry {
       };
 }
 
+/// بصمة معلّقة بانتظار اعتماد المدير (من GET /attendances?status=pending)
+class PendingAttendanceRecord {
+  final int id;
+  final int empId;
+  final String employeeName;
+  final String? checkInTime;
+  final String? checkOutTime;
+  final String? createdAt;
+  final String status;
+  final String? checkInReason;
+  final String? checkOutReason;
+  final String? source;
+
+  PendingAttendanceRecord({
+    required this.id,
+    required this.empId,
+    required this.employeeName,
+    this.checkInTime,
+    this.checkOutTime,
+    this.createdAt,
+    this.status = 'pending',
+    this.checkInReason,
+    this.checkOutReason,
+    this.source,
+  });
+
+  factory PendingAttendanceRecord.fromJson(Map<String, dynamic> j) {
+    return PendingAttendanceRecord(
+      id: mToInt(j['id']) ?? 0,
+      empId: mToInt(j['empId']) ?? 0,
+      employeeName: _str(j['employeeName']) ?? '-',
+      checkInTime: _str(j['checkInTime']),
+      checkOutTime: _str(j['checkOutTime']),
+      createdAt: _str(j['createdAt']),
+      status: _str(j['status']) ?? 'pending',
+      checkInReason: _str(j['checkInReason']),
+      checkOutReason: _str(j['checkOutReason']),
+      source: _str(j['source']),
+    );
+  }
+
+  String get sourceLabel {
+    switch (source) {
+      case 'manual':
+        return 'من التطبيق';
+      case 'fingerprint':
+        return 'جهاز البصمة';
+      default:
+        return source ?? '-';
+    }
+  }
+
+  String get reasonSummary {
+    final parts = <String>[];
+    if (checkInReason != null && checkInReason!.isNotEmpty) {
+      parts.add('حضور: $checkInReason');
+    }
+    if (checkOutReason != null && checkOutReason!.isNotEmpty) {
+      parts.add('انصراف: $checkOutReason');
+    }
+    return parts.isEmpty ? '-' : parts.join('\n');
+  }
+}
+
 class BulkItemResult {
   final int index;
   final bool success;

@@ -83,4 +83,47 @@ class AttendanceManagerService {
   /// حذف فترة حضور واحدة
   Future<ApiResult> deletePeriod(int empId, String date, int attendanceId) =>
       _api.delete('/attendances/employee/$empId/date/$date/period/$attendanceId');
+
+  /// البصمات قيد الانتظار ضمن نطاق المدير (نفس شاشة الويب «إدارة البصمات»)
+  Future<AttendanceResult<List<PendingAttendanceRecord>>> fetchPending() async {
+    final res = await _api.get('/attendances', query: {'status': 'pending'});
+    if (!res.ok) {
+      return AttendanceResult(
+        ok: false,
+        message: res.messageOr('فشل جلب البصمات قيد الانتظار'),
+      );
+    }
+    final data = res.data;
+    if (data is List) {
+      final list = <PendingAttendanceRecord>[];
+      for (final e in data) {
+        if (e is Map) {
+          try {
+            list.add(
+              PendingAttendanceRecord.fromJson(Map<String, dynamic>.from(e)),
+            );
+          } catch (_) {}
+        }
+      }
+      return AttendanceResult(ok: true, data: list);
+    }
+    return const AttendanceResult(ok: true, data: []);
+  }
+
+  /// قبول أو رفض بصمة معلّقة: status = approved | rejected
+  Future<AttendanceResult<PendingAttendanceRecord>> updateStatus(
+    int id,
+    String status,
+  ) async {
+    final okMsg =
+        status == 'approved' ? 'تم قبول البصمة بنجاح' : 'تم رفض البصمة بنجاح';
+    final failMsg =
+        status == 'approved' ? 'فشل قبول البصمة' : 'فشل رفض البصمة';
+
+    final res = await _api.put('/attendances/$id', body: {'status': status});
+    if (!res.ok) {
+      return AttendanceResult(ok: false, message: res.messageOr(failMsg));
+    }
+    return AttendanceResult(ok: true, message: okMsg);
+  }
 }

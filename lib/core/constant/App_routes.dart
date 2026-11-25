@@ -10,6 +10,7 @@ class AppRoute {
 
   // شاشات الإدارة (رئيس/نائب فرع أو قسم)
   static const String attendanceManagement = "/AttendanceManagementPage";
+  static const String attendanceStatus = "/AttendanceStatusPage";
   static const String employeesManagement = "/EmployeesManagementPage";
   static const String transactionsManagement = "/TransactionsManagementPage";
 

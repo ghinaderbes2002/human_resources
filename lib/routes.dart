@@ -9,6 +9,7 @@ import 'package:human_resources/view/screen/OutsideShiftPage.dart';
 import 'package:human_resources/view/screen/TransactionPage.dart';
 import 'package:human_resources/view/screen/auth/login.dart';
 import 'package:human_resources/view/screen/manager/attendance/AttendanceManagementPage.dart';
+import 'package:human_resources/view/screen/manager/attendance/AttendanceStatusPage.dart';
 import 'package:human_resources/view/screen/manager/employees/EmployeesManagementPage.dart';
 import 'package:human_resources/view/screen/manager/transactions/TransactionsManagementPage.dart';
 import 'package:human_resources/view/screen/profilePage.dart';
@@ -34,6 +35,10 @@ List<GetPage<dynamic>>? routes = [
   GetPage(
     name: AppRoute.attendanceManagement,
     page: () => const AttendanceManagementPage(),
+  ),
+  GetPage(
+    name: AppRoute.attendanceStatus,
+    page: () => const AttendanceStatusPage(),
   ),
   GetPage(
     name: AppRoute.employeesManagement,

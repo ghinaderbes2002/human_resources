@@ -305,6 +305,17 @@ class _DashboardPageState extends State<DashboardPage> {
                           },
                         ),
                         _buildModernServiceCard(
+                          title: "إدارة البصمات",
+                          icon: Icons.fingerprint_rounded,
+                          gradientColors: const [
+                            Color(0xFFF59E0B),
+                            Color(0xFFFBBF24),
+                          ],
+                          onTap: () {
+                            Get.toNamed(AppRoute.attendanceStatus);
+                          },
+                        ),
+                        _buildModernServiceCard(
                           title: "إدارة الموظفين",
                           icon: Icons.groups_rounded,
                           gradientColors: const [
