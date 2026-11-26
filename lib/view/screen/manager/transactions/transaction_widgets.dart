@@ -197,9 +197,26 @@ class TxCard extends StatelessWidget {
                     color: MColors.background,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Text(
-                    item.summary,
-                    style: const TextStyle(fontSize: 13, color: MColors.text),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.summary,
+                        style: const TextStyle(fontSize: 13, color: MColors.text),
+                      ),
+                      if (item.type == 'advance' &&
+                          item.currentMonthAdvancesTotal != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'إجمالي سلف الشهر الحالي: ${MFormat.money(item.currentMonthAdvancesTotal)}',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: MColors.warning,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -417,6 +434,26 @@ Future<bool> txDeleteFlow(TransactionManagerController ctrl, int id) async {
   final res = await ctrl.delete(id);
   if (res.ok) {
     MDialogs.success(res.message ?? 'تم حذف المعاملة بنجاح');
+  } else {
+    MDialogs.error(res.error!);
+  }
+  return res.ok;
+}
+
+/// إلغاء معاملة معتمدة (مع مزامنة الإجازة/السجلات). تُرجع true عند النجاح.
+Future<bool> txCancelFlow(TransactionManagerController ctrl, int id) async {
+  _closeSnackbars();
+  final reason = await MDialogs.prompt(
+    title: 'إلغاء المعاملة المعتمدة',
+    label: 'سبب الإلغاء',
+    required: true,
+    confirmText: 'إلغاء المعاملة',
+    confirmColor: MColors.danger,
+  );
+  if (reason == null || reason.trim().isEmpty) return false;
+  final res = await ctrl.cancel(id, reason);
+  if (res.ok) {
+    MDialogs.success(res.message ?? 'تم إلغاء المعاملة');
   } else {
     MDialogs.error(res.error!);
   }

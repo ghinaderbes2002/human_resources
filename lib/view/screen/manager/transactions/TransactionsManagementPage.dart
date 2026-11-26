@@ -339,7 +339,7 @@ class _AllTabState extends State<_AllTab> with AutomaticKeepAliveClientMixin {
                 color: MColors.textDark,
                 onTap: () => c.setStatusFilter(null),
               ),
-              for (final s in const ['pending', 'approved', 'rejected'])
+              for (final s in const ['pending', 'approved', 'rejected', 'cancelled'])
                 TxFilterChip(
                   label: TxConst.statusLabel(s),
                   icon: TxConst.statusIcon(s),

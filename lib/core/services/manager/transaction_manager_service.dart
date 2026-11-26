@@ -105,6 +105,16 @@ class TransactionManagerService {
     return TxResult.success(true, message: res.messageOr('تم رفض المعاملة'));
   }
 
+  Future<TxResult<bool>> cancel(int id, String reason) async {
+    final res = await _api.post('/transactions/$id/cancel', body: {
+      'reason': reason.trim(),
+    });
+    if (!res.ok) {
+      return TxResult.failure(res.messageOr('فشل إلغاء المعاملة'), statusCode: res.statusCode);
+    }
+    return TxResult.success(true, message: res.messageOr('تم إلغاء المعاملة'));
+  }
+
   Future<TxResult<bool>> delete(int id) async {
     final res = await _api.delete('/transactions/$id');
     if (!res.ok) {

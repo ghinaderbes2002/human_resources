@@ -241,6 +241,9 @@ class TransactionManagerController extends GetxController {
   Future<TxResult<bool>> reject(int id, String notes) =>
       _runAction(() => _service.reject(id, notes), handledId: id);
 
+  Future<TxResult<bool>> cancel(int id, String reason) =>
+      _runAction(() => _service.cancel(id, reason), handledId: id);
+
   Future<TxResult<bool>> delete(int id) =>
       _runAction(() => _service.delete(id), handledId: id);
 

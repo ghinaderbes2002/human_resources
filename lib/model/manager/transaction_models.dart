@@ -38,6 +38,8 @@ class TxConst {
         return 'موافق عليها';
       case 'rejected':
         return 'مرفوضة';
+      case 'cancelled':
+        return 'ملغاة';
       default:
         return s ?? '-';
     }
@@ -51,6 +53,8 @@ class TxConst {
         return MColors.success;
       case 'rejected':
         return MColors.danger;
+      case 'cancelled':
+        return MColors.textMuted;
       default:
         return MColors.info;
     }
@@ -64,6 +68,8 @@ class TxConst {
         return Icons.check_circle_rounded;
       case 'rejected':
         return Icons.cancel_rounded;
+      case 'cancelled':
+        return Icons.block_rounded;
       default:
         return Icons.info_outline_rounded;
     }
@@ -367,6 +373,9 @@ class TransactionItem {
   final String? approvedAt;
   final String? rejectedAt;
 
+  /// مجموع سلف الموظف المسجّلة خلال الشهر الحالي (لطلبات السلفة فقط)
+  final double? currentMonthAdvancesTotal;
+
   TransactionItem({
     required this.id,
     required this.transactionNumber,
@@ -383,6 +392,7 @@ class TransactionItem {
     this.updatedAt,
     this.approvedAt,
     this.rejectedAt,
+    this.currentMonthAdvancesTotal,
   });
 
   factory TransactionItem.fromJson(Map j) {
@@ -402,6 +412,7 @@ class TransactionItem {
       updatedAt: _str(j['updated_at']),
       approvedAt: _str(j['approved_at']),
       rejectedAt: _str(j['rejected_at']),
+      currentMonthAdvancesTotal: mToDouble(j['current_month_advances_total']),
     );
   }
 
@@ -496,6 +507,7 @@ class TransactionDetail {
   final String? reasonForRejection;
   final List<TxApprovalEntry> approvals;
   final bool canApprove;
+  final bool canCancel;
 
   /// رأي المستخدم الحالي (pending/approved/rejected) أو null إن لم يكن من الموافقين
   final String? myApprovalStatus;
@@ -503,6 +515,10 @@ class TransactionDetail {
   final String? updatedAt;
   final String? approvedAt;
   final String? rejectedAt;
+  final String? cancelledAt;
+
+  /// مجموع سلف الموظف المسجّلة خلال الشهر الحالي (لطلبات السلفة فقط)
+  final double? currentMonthAdvancesTotal;
 
   TransactionDetail({
     required this.id,
@@ -516,11 +532,14 @@ class TransactionDetail {
     this.reasonForRejection,
     this.approvals = const [],
     this.canApprove = false,
+    this.canCancel = false,
     this.myApprovalStatus,
     this.createdAt,
     this.updatedAt,
     this.approvedAt,
     this.rejectedAt,
+    this.cancelledAt,
+    this.currentMonthAdvancesTotal,
   });
 
   factory TransactionDetail.fromJson(Map j) {
@@ -539,11 +558,14 @@ class TransactionDetail {
           ? raw.whereType<Map>().map(TxApprovalEntry.fromJson).toList()
           : const [],
       canApprove: j['can_approve'] == true,
+      canCancel: j['can_cancel'] == true,
       myApprovalStatus: _str(j['my_approval_status']),
       createdAt: _str(j['created_at']),
       updatedAt: _str(j['updated_at']),
       approvedAt: _str(j['approved_at']),
       rejectedAt: _str(j['rejected_at']),
+      cancelledAt: _str(j['cancelled_at']),
+      currentMonthAdvancesTotal: mToDouble(j['current_month_advances_total']),
     );
   }
 

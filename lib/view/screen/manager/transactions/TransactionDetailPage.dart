@@ -72,6 +72,10 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
     }
   }
 
+  Future<void> _cancelApproved() async {
+    if (await txCancelFlow(ctrl, widget.transactionId)) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = detail;
@@ -161,11 +165,14 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
             if (d.rejectedAt != null)
               TxInfoRow('تاريخ الرفض', txDateTime(d.rejectedAt),
                   icon: Icons.block_rounded, valueColor: MColors.danger),
+            if (d.cancelledAt != null)
+              TxInfoRow('تاريخ الإلغاء', txDateTime(d.cancelledAt),
+                  icon: Icons.block_rounded, valueColor: MColors.textMuted),
           ],
         ),
       ),
 
-      // ---------- سبب الرفض ----------
+      // ---------- سبب الرفض / الإلغاء ----------
       if (d.reasonForRejection != null)
         Container(
           margin: const EdgeInsets.only(bottom: 14),
@@ -184,11 +191,25 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('سبب الرفض',
-                        style: TextStyle(fontWeight: FontWeight.w700, color: MColors.danger)),
+                    Text(
+                      d.status == 'cancelled' ? 'سبب الإلغاء' : 'سبب الرفض',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: d.status == 'cancelled'
+                            ? MColors.textMuted
+                            : MColors.danger,
+                      ),
+                    ),
                     const SizedBox(height: 4),
-                    Text(d.reasonForRejection!,
-                        style: const TextStyle(color: MColors.danger, fontSize: 14)),
+                    Text(
+                      d.reasonForRejection!,
+                      style: TextStyle(
+                        color: d.status == 'cancelled'
+                            ? MColors.textMuted
+                            : MColors.danger,
+                        fontSize: 14,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -223,9 +244,19 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
       // ---------- التفاصيل ----------
       TxSection(
         title: 'تفاصيل ${type.label}',
-        children: detailFields.isEmpty
-            ? [const Text('لا توجد تفاصيل', style: TextStyle(color: MColors.textMuted))]
-            : detailFields.map((e) => TxInfoRow(e.key, e.value)).toList(),
+        children: [
+          if (detailFields.isEmpty)
+            const Text('لا توجد تفاصيل', style: TextStyle(color: MColors.textMuted))
+          else
+            ...detailFields.map((e) => TxInfoRow(e.key, e.value)),
+          if (d.type == 'advance' && d.currentMonthAdvancesTotal != null)
+            TxInfoRow(
+              'إجمالي سلف الشهر الحالي',
+              MFormat.money(d.currentMonthAdvancesTotal),
+              icon: Icons.account_balance_wallet_outlined,
+              valueColor: MColors.warning,
+            ),
+        ],
       ),
 
       // ---------- الملاحظات ----------
@@ -272,8 +303,9 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
     final canApprove = c.canApprove(d);
     final canReject = c.canReject(d);
     final canAct = canApprove || canReject;
+    final canCancel = d.canCancel;
     final canDelete = c.canDelete(status: d.status, requesterId: d.requester.id);
-    if (!canAct && !canDelete) return const SizedBox.shrink();
+    if (!canAct && !canDelete && !canCancel) return const SizedBox.shrink();
     final busy = c.busy;
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
     final myVote = c.myVote(d);
@@ -319,54 +351,76 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
                     ],
                   ),
                 ),
-              Row(
-                children: [
-                  if (canApprove)
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: MColors.success,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: shape,
-                          ),
-                          onPressed: busy ? null : _approve,
-                          icon: busy
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white),
-                                )
-                              : const Icon(Icons.check_rounded),
-                          label: Text(changingMind ? 'تغيير إلى موافقة' : 'موافقة',
-                              style: const TextStyle(fontWeight: FontWeight.w700)),
-                        ),
+              if (canCancel)
+                Padding(
+                  padding: EdgeInsets.only(bottom: canAct || canDelete ? 10 : 0),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: MColors.textMuted,
+                        side: const BorderSide(color: MColors.textMuted),
+                        shape: shape,
+                      ),
+                      onPressed: busy ? null : _cancelApproved,
+                      icon: const Icon(Icons.block_rounded),
+                      label: const Text(
+                        'إلغاء المعاملة المعتمدة',
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                  if (canApprove && canReject) const SizedBox(width: 10),
-                  if (canReject)
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: MColors.danger,
-                            side: const BorderSide(color: MColors.danger),
-                            shape: shape,
+                  ),
+                ),
+              if (canAct || canDelete)
+                Row(
+                  children: [
+                    if (canApprove)
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: MColors.success,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: shape,
+                            ),
+                            onPressed: busy ? null : _approve,
+                            icon: busy
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2, color: Colors.white),
+                                  )
+                                : const Icon(Icons.check_rounded),
+                            label: Text(changingMind ? 'تغيير إلى موافقة' : 'موافقة',
+                                style: const TextStyle(fontWeight: FontWeight.w700)),
                           ),
-                          onPressed: busy ? null : _reject,
-                          icon: const Icon(Icons.close_rounded),
-                          label: Text(changingMind ? 'تغيير إلى رفض' : 'رفض',
-                              style: const TextStyle(fontWeight: FontWeight.w700)),
                         ),
                       ),
-                    ),
-                  ..._deleteButton(canAct: canAct, canDelete: canDelete, busy: busy, shape: shape),
-                ],
-              ),
+                    if (canApprove && canReject) const SizedBox(width: 10),
+                    if (canReject)
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: MColors.danger,
+                              side: const BorderSide(color: MColors.danger),
+                              shape: shape,
+                            ),
+                            onPressed: busy ? null : _reject,
+                            icon: const Icon(Icons.close_rounded),
+                            label: Text(changingMind ? 'تغيير إلى رفض' : 'رفض',
+                                style: const TextStyle(fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      ),
+                    ..._deleteButton(canAct: canAct, canDelete: canDelete, busy: busy, shape: shape),
+                  ],
+                ),
             ],
           ),
         ),
