@@ -377,19 +377,181 @@ void _closeSnackbars() {
   if (Get.isSnackbarOpen) Get.closeAllSnackbars();
 }
 
-/// موافقة مع ملاحظات اختيارية. تُرجع true عند النجاح.
+/// نتيجة نافذة الموافقة على إجازة
+class TxLeaveApproval {
+  final String notes;
+  final double deductionDays;
+  const TxLeaveApproval(this.notes, this.deductionDays);
+}
+
+/// نافذة الموافقة على إجازة: خصم الراتب إلزامي والملاحظات اختيارية.
+/// [initialDeduction]: ما حدده موافق سابق، إن وُجد.
+class TxLeaveApproveDialog extends StatefulWidget {
+  final String title;
+  final bool hourly;
+  final double? initialDeduction;
+  const TxLeaveApproveDialog({
+    super.key,
+    required this.title,
+    this.hourly = false,
+    this.initialDeduction,
+  });
+
+  @override
+  State<TxLeaveApproveDialog> createState() => _TxLeaveApproveDialogState();
+}
+
+class _TxLeaveApproveDialogState extends State<TxLeaveApproveDialog> {
+  static const double _other = -1;
+  static final Map<double, String> _options = {
+    0: 'مجانية (بلا خصم)',
+    1: 'يوم بيوم (خصم يوم عن كل يوم)',
+    2: 'يوم بيومين (خصم يومين عن كل يوم)',
+    _other: 'رقم آخر',
+  };
+
+  final _notes = TextEditingController();
+  final _custom = TextEditingController();
+  double? _choice;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final v = widget.initialDeduction;
+    if (v == null) return;
+    if (_options.containsKey(v)) {
+      _choice = v;
+    } else {
+      _choice = _other;
+      _custom.text = v.toString();
+    }
+  }
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    _custom.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _choice == _other ? txParseDeduction(_custom.text) : _choice;
+    if (value == null) {
+      setState(() => _error =
+          _choice == _other ? 'اكتب رقماً بين 0 و 10' : 'حدد خصم الإجازة');
+      return;
+    }
+    Navigator.of(context).pop(TxLeaveApproval(_notes.text.trim(), value));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        scrollable: true,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('الخصم من الراتب *',
+                style: TextStyle(fontWeight: FontWeight.w700, color: MColors.textDark)),
+            const SizedBox(height: 4),
+            ..._options.entries.map((o) {
+              final selected = _choice == o.key;
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                horizontalTitleGap: 8,
+                selected: selected,
+                selectedColor: MColors.primary,
+                leading: Icon(selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded),
+                title: Text(o.value, style: const TextStyle(fontSize: 14)),
+                onTap: () => setState(() {
+                  _choice = o.key;
+                  _error = null;
+                }),
+              );
+            }),
+            if (_choice == _other) ...[
+              const SizedBox(height: 4),
+              TextField(
+                controller: _custom,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: mInputDecoration('كم يوم راتب عن كل يوم إجازة'),
+              ),
+            ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(_error!, style: const TextStyle(fontSize: 12, color: MColors.danger)),
+              ),
+            if (widget.hourly)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text('الإجازة الساعية تُخصم بنسبة ساعاتها من يوم الدوام',
+                    style: TextStyle(fontSize: 12, color: MColors.textMuted)),
+              ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _notes,
+              maxLines: 2,
+              decoration: mInputDecoration('ملاحظات (اختياري)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('إلغاء', style: TextStyle(color: MColors.textMuted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: MColors.success,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: _submit,
+            child: const Text('موافقة'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// موافقة مع ملاحظات اختيارية، ومع خصم الراتب للإجازات. تُرجع true عند النجاح.
 /// [changingMind]: المستخدم رفض سابقاً ويغيّر رأيه إلى موافقة.
 Future<bool> txApproveFlow(TransactionManagerController ctrl, int id,
-    {bool changingMind = false}) async {
+    {required String type, required TxDetails details, bool changingMind = false}) async {
+  final title = changingMind ? 'تغيير رأيك إلى موافقة' : 'الموافقة على المعاملة';
+  final needsDeduction = await ctrl.needsLeaveDeduction(type);
+  if (Get.isDialogOpen ?? false) return false; // ضغطة ثانية أثناء الانتظار
   _closeSnackbars();
-  final notes = await MDialogs.prompt(
-    title: changingMind ? 'تغيير رأيك إلى موافقة' : 'الموافقة على المعاملة',
-    label: 'ملاحظات (اختياري)',
-    confirmText: 'موافقة',
-    confirmColor: MColors.success,
-  );
+  String? notes;
+  double? deductionDays;
+  if (needsDeduction) {
+    final approval = await Get.dialog<TxLeaveApproval>(TxLeaveApproveDialog(
+      title: title,
+      hourly: type == 'hourly_leave',
+      initialDeduction: details.deductionDays,
+    ));
+    notes = approval?.notes;
+    deductionDays = approval?.deductionDays;
+  } else {
+    notes = await MDialogs.prompt(
+      title: title,
+      label: 'ملاحظات (اختياري)',
+      confirmText: 'موافقة',
+      confirmColor: MColors.success,
+    );
+  }
   if (notes == null) return false;
-  final res = await ctrl.approve(id, notes: notes);
+  final res = await ctrl.approve(id, notes: notes, deductionDays: deductionDays);
   if (res.ok) {
     MDialogs.success(res.message ?? 'تمت الموافقة');
   } else {

@@ -58,7 +58,12 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
   }
 
   Future<void> _approve() async {
-    if (await txApproveFlow(ctrl, widget.transactionId, changingMind: _changingMind)) await _load();
+    final d = detail;
+    if (d == null) return;
+    if (await txApproveFlow(ctrl, d.id,
+        type: d.type, details: d.details, changingMind: _changingMind)) {
+      await _load();
+    }
   }
 
   Future<void> _reject() async {

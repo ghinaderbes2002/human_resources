@@ -86,9 +86,20 @@ class TransactionManagerService {
     return TxResult.success(TransactionDetail.fromJson(res.data as Map));
   }
 
-  Future<TxResult<bool>> approve(int id, {String? notes}) async {
+  /// هل تُحسب رواتب الشركة من الدوام؟ عندها فقط يكون لخصم الإجازة معنى
+  Future<TxResult<bool>> fetchUsesAttendancePayroll() async {
+    final res = await _api.get('/payroll/settings');
+    if (!res.ok || res.data is! Map) {
+      return TxResult.failure(res.messageOr('فشل تحميل إعدادات الرواتب'), statusCode: res.statusCode);
+    }
+    return TxResult.success((res.data as Map)['use_attendance'] == true);
+  }
+
+  /// [deductionDays] للإجازات فقط: كم يوم راتب يُخصم عن كل يوم إجازة (0 = مجانية)
+  Future<TxResult<bool>> approve(int id, {String? notes, double? deductionDays}) async {
     final res = await _api.post('/transactions/$id/approve', body: {
       if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      if (deductionDays != null) 'deduction_days': deductionDays,
     });
     if (!res.ok) {
       return TxResult.failure(res.messageOr('فشلت الموافقة على المعاملة'), statusCode: res.statusCode);

@@ -173,7 +173,9 @@ class _PendingTab extends StatelessWidget {
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10)),
                         ),
-                        onPressed: c.busy ? null : () => txApproveFlow(c, t.id),
+                        onPressed: c.busy
+                            ? null
+                            : () => txApproveFlow(c, t.id, type: t.type, details: t.details),
                         icon: const Icon(Icons.check_rounded, size: 18),
                         label: const Text('موافقة'),
                       ),

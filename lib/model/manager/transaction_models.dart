@@ -181,6 +181,25 @@ String _numText(double? v) {
   return v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 }
 
+/// وصف خصم الإجازة: كم يوم راتب عن كل يوم إجازة
+String txLeaveDeductionLabel(double days) {
+  if (days == 0) return 'مجانية';
+  if (days == 1) return 'يوم بيوم';
+  if (days == 2) return 'يوم بيومين';
+  final whole = days == days.roundToDouble();
+  return '${whole ? days.toStringAsFixed(0) : days} يوم راتب';
+}
+
+/// يقرأ رقم الخصم كما يكتبه المستخدم (أرقام عربية أو فاصلة عشرية). null إن لم يكن بين 0 و 10.
+double? txParseDeduction(String text) {
+  var s = text.trim().replaceAll(RegExp('[٫,،]'), '.');
+  for (var i = 0; i < 10; i++) {
+    s = s.replaceAll('٠١٢٣٤٥٦٧٨٩'[i], '$i').replaceAll('۰۱۲۳۴۵۶۷۸۹'[i], '$i');
+  }
+  final v = double.tryParse(s);
+  return v != null && v >= 0 && v <= 10 ? v : null;
+}
+
 // ============================ التفاصيل ============================
 
 class TxDetails {
@@ -201,6 +220,9 @@ class TxDetails {
   // مشترك للإجازات
   final String? reason;
 
+  /// كم يوم راتب يُخصم عن كل يوم إجازة (0 = مجانية)، أو null إن لم يحدده أي موافق بعد
+  final double? deductionDays;
+
   TxDetails({
     this.amount,
     this.documentNumber,
@@ -214,6 +236,7 @@ class TxDetails {
     this.days,
     this.endDate,
     this.reason,
+    this.deductionDays,
   });
 
   factory TxDetails.fromJson(dynamic j) {
@@ -231,6 +254,7 @@ class TxDetails {
       days: mToInt(j['days']) ?? mToDouble(j['days'])?.toInt(),
       endDate: _str(j['end_date']),
       reason: _str(j['reason']),
+      deductionDays: mToDouble(j['deduction_days']),
     );
   }
 
@@ -257,6 +281,8 @@ class TxDetails {
       if (v != null && v.trim().isNotEmpty) out.add(MapEntry(k, v));
     }
 
+    final deduction = deductionDays != null ? txLeaveDeductionLabel(deductionDays!) : null;
+
     switch (type) {
       case 'advance':
       case 'reward':
@@ -271,12 +297,14 @@ class TxDetails {
         add('عدد الساعات', hours?.toString());
         add('من الساعة', txTime(startTime));
         add('إلى الساعة', txTime(endTime));
+        add('الخصم من الراتب', deduction);
         add('السبب', reason);
         break;
       case 'daily_leave':
         add('تاريخ البداية', startDate != null ? txDate(startDate) : null);
         add('عدد الأيام', days?.toString());
         add('تاريخ النهاية', endDate != null ? txDate(endDate) : null);
+        add('الخصم من الراتب', deduction);
         add('السبب', reason);
         break;
     }

@@ -41,6 +41,9 @@ class TransactionManagerController extends GetxController {
   String employeesError = '';
   List<TxEmployeeOption> employees = [];
 
+  /// هل تُحسب الرواتب من الدوام؟ null = لم تُعرف بعد
+  bool? _usesAttendancePayroll;
+
   /// أثناء تنفيذ إجراء (موافقة/رفض/حذف/إنشاء)
   bool busy = false;
 
@@ -63,7 +66,20 @@ class TransactionManagerController extends GetxController {
       loadTransactions(),
       loadPending(),
       loadStatistics(),
+      _loadPayrollMode(),
     ]);
+  }
+
+  Future<void> _loadPayrollMode() async {
+    final res = await _service.fetchUsesAttendancePayroll();
+    if (res.ok) _usesAttendancePayroll = res.data;
+  }
+
+  /// هل يجب تحديد خصم الراتب عند الموافقة على هذا النوع؟
+  Future<bool> needsLeaveDeduction(String type) async {
+    if (type != 'hourly_leave' && type != 'daily_leave') return false;
+    if (_usesAttendancePayroll == null) await _loadPayrollMode();
+    return _usesAttendancePayroll ?? false;
   }
 
   // ============================ القائمة ============================
@@ -235,8 +251,9 @@ class TransactionManagerController extends GetxController {
 
   Future<TxResult<TransactionDetail>> fetchDetail(int id) => _service.fetchDetail(id);
 
-  Future<TxResult<bool>> approve(int id, {String? notes}) =>
-      _runAction(() => _service.approve(id, notes: notes), handledId: id);
+  Future<TxResult<bool>> approve(int id, {String? notes, double? deductionDays}) =>
+      _runAction(() => _service.approve(id, notes: notes, deductionDays: deductionDays),
+          handledId: id);
 
   Future<TxResult<bool>> reject(int id, String notes) =>
       _runAction(() => _service.reject(id, notes), handledId: id);
